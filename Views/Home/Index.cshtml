@@ -1,0 +1,636 @@
+@{
+    ViewBag.Title = "Performance Benchmark";
+}
+
+@* ============================================================
+   DATA ACCESS PERFORMANCE BENCHMARK DASHBOARD
+   Tests 5 industry techniques against 50,000+ employee records
+   ============================================================ *@
+
+<style>
+    /* ===== Dashboard Styles ===== */
+    .dashboard-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 28px 30px;
+        border-radius: 12px;
+        margin-bottom: 24px;
+    }
+    .dashboard-header h1 { margin: 0; font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .dashboard-header p { margin: 6px 0 0; opacity: 0.92; font-size: 15px; }
+
+    /* Technique Cards */
+    .tech-card {
+        border: 2px solid #e9ecef;
+        border-radius: 10px;
+        padding: 18px 14px;
+        text-align: center;
+        transition: all 0.25s ease;
+        height: 100%;
+        background: #ffffff;
+    }
+    .tech-card:hover { border-color: #667eea; box-shadow: 0 4px 15px rgba(102,126,234,0.18); transform: translateY(-2px); }
+    .tech-card .tech-icon {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 10px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .tech-card .tech-name { font-weight: 700; font-size: 14px; color: #212529; }
+    .tech-card .tech-desc { font-size: 12px; color: #6c757d; margin: 6px 0 8px; line-height: 1.4; }
+    .tech-card .tech-badge { font-size: 11px; padding: 3px 10px; border-radius: 12px; display: inline-block; font-weight: 600; }
+
+    /* Config Panel */
+    .config-panel { background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    .config-panel label { font-weight: 600; font-size: 13px; color: #495057; margin-bottom: 6px; display: block; }
+
+    /* Results Table */
+    .results-card { border-radius: 10px; overflow: hidden; }
+    .results-card .card-header { background: #212529; color: white; font-weight: 600; padding: 12px 16px; }
+    .rank-badge {
+        display: inline-block; width: 28px; height: 28px; line-height: 28px;
+        border-radius: 50%; text-align: center; font-weight: 700; font-size: 13px;
+    }
+    .rank-1 { background: #FFD700; color: #212529; }
+    .rank-2 { background: #C0C0C0; color: #212529; }
+    .rank-3 { background: #CD7F32; color: white; }
+    .rank-other { background: #e9ecef; color: #495057; }
+
+    /* Bar Chart */
+    .chart-bar-container { margin-bottom: 12px; }
+    .chart-bar-label {
+        display: inline-block; width: 175px; font-weight: 600;
+        font-size: 13px; text-align: right; padding-right: 12px; vertical-align: middle;
+    }
+    .chart-bar-wrapper { display: inline-block; width: calc(100% - 265px); height: 30px; background: #f0f2f5; border-radius: 6px; vertical-align: middle; overflow: hidden; }
+    .chart-bar {
+        height: 100%; border-radius: 6px; transition: width 0.8s ease;
+        display: flex; align-items: center; padding-left: 10px;
+        font-size: 12px; font-weight: 600; color: white; min-width: 45px;
+    }
+    .chart-bar-time { display: inline-block; width: 75px; text-align: left; padding-left: 10px; font-weight: 700; font-size: 13px; vertical-align: middle; }
+
+    /* Loading Spinner */
+    .benchmark-spinner { display: none; }
+    .benchmark-spinner.active { display: inline-block; }
+
+    /* Button Styles */
+    .btn-benchmark {
+        font-size: 12px; padding: 5px 14px; border-radius: 20px;
+        font-weight: 600; transition: all 0.25s;
+    }
+    .btn-run-all {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none; color: white; padding: 12px 24px;
+        font-size: 15px; border-radius: 25px; font-weight: 700; width: 100%;
+    }
+    .btn-run-all:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102,126,234,0.4); color: white; }
+
+    /* History Table */
+    #historyTable tr { font-size: 13px; }
+    .time-cell { font-family: 'Consolas', monospace; font-weight: 700; }
+
+    /* Insight Cards */
+    .insight-card {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border: 1px solid #dee2e6;
+        border-radius: 10px; padding: 15px; text-align: center; margin-bottom: 10px;
+    }
+    .insight-card .insight-value { font-size: 24px; font-weight: 800; color: #212529; }
+    .insight-card .insight-label { font-size: 12px; color: #6c757d; margin-top: 4px; font-weight: 600; }
+</style>
+
+@* ====================== HEADER ====================== *@
+<div class="dashboard-header">
+    <h1>
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M5.52.359A.5.5 0 0 1 6 0h4a.5.5 0 0 1 .474.658L8.694 6H12.5a.5.5 0 0 1 .395.807l-7 9a.5.5 0 0 1-.873-.454L6.823 9.5H3.5a.5.5 0 0 1-.48-.641z"/>
+        </svg>
+        Data Access Performance Benchmark
+    </h1>
+    <p>Compare 5 industry-standard techniques &bull; CRUD operations &bull; 50,000+ Employee records &bull; TestDB</p>
+</div>
+
+@* ====================== TECHNIQUE CARDS ====================== *@
+<div class="row row-cols-1 row-cols-md-5 g-3 mb-3">
+    @* Card 1: ADO.NET Raw *@
+    <div class="col">
+        <div class="tech-card">
+            <div class="tech-icon bg-success bg-opacity-10 text-success">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M11.251.068a.5.5 0 0 1 .227.58L9.677 6.5H13a.5.5 0 0 1 .364.843l-8 8.5a.5.5 0 0 1-.842-.49L6.323 9.5H3a.5.5 0 0 1-.364-.843l8-8.5a.5.5 0 0 1 .615-.09z"/>
+                </svg>
+            </div>
+            <div class="tech-name">ADO.NET Raw</div>
+            <div class="tech-desc">SqlDataReader<br/>Manual mapping</div>
+            <span class="tech-badge bg-success text-white">Fastest</span>
+            <div class="mt-3">
+                <button class="btn btn-outline-success btn-benchmark" onclick="runSingle('ADO.NET Raw')">
+                    &#9654; Test
+                </button>
+            </div>
+        </div>
+    </div>
+    @* Card 2: ADO.NET DataTable *@
+    <div class="col">
+        <div class="tech-card">
+            <div class="tech-icon bg-info bg-opacity-10 text-info">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm15 2h-4v3h4zm0 4h-4v3h4zm0 4h-4v3h3a1 1 0 0 0 1-1zm-5 3v-3H6v3zm-5 0v-3H1v2a1 1 0 0 0 1 1zm-4-4h4V8H1zm0-4h4V4H1zm5-3v3h4V4zm4 4H6v3h4z"/>
+                </svg>
+            </div>
+            <div class="tech-name">ADO.NET DataTable</div>
+            <div class="tech-desc">SqlDataAdapter<br/>Disconnected model</div>
+            <span class="tech-badge bg-info text-white">Medium</span>
+            <div class="mt-3">
+                <button class="btn btn-outline-info btn-benchmark" onclick="runSingle('ADO.NET DataTable')">
+                    &#9654; Test
+                </button>
+            </div>
+        </div>
+    </div>
+    @* Card 3: Dapper *@
+    <div class="col">
+        <div class="tech-card">
+            <div class="tech-icon bg-primary bg-opacity-10 text-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M6.5 1A1.5 1.5 0 0 0 5 2.5V3H1.5A1.5 1.5 0 0 0 0 4.5v1.384l7.614 2.03a1.5 1.5 0 0 0 .772 0L16 5.884V4.5A1.5 1.5 0 0 0 14.5 3H11v-.5A1.5 1.5 0 0 0 9.5 1zm0 1h3a.5.5 0 0 1 .5.5V3H6v-.5a.5.5 0 0 1 .5-.5"/>
+                    <path d="M0 12.5A1.5 1.5 0 0 0 1.5 14h13a1.5 1.5 0 0 0 1.5-1.5V6.85L8.129 8.947a.5.5 0 0 1-.258 0L0 6.85z"/>
+                </svg>
+            </div>
+            <div class="tech-name">Dapper</div>
+            <div class="tech-desc">Micro-ORM<br/>Auto mapping</div>
+            <span class="tech-badge bg-primary text-white">Popular</span>
+            <div class="mt-3">
+                <button class="btn btn-outline-primary btn-benchmark" onclick="runSingle('Dapper')">
+                    &#9654; Test
+                </button>
+            </div>
+        </div>
+    </div>
+    @* Card 4: Entity Framework *@
+    <div class="col">
+        <div class="tech-card">
+            <div class="tech-icon bg-warning bg-opacity-10 text-warning">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M8.186 1.113a.5.5 0 0 0-.372 0L1.846 3.5l2.404.961L10.404 2zm3.564 1.426L5.596 5 8 5.961 14.154 3.5zm3.25 1.7-6.5 2.6v7.922l6.5-2.6V4.24zM7.5 14.762V6.838L1 4.239v7.923zM7.443.184a1.5 1.5 0 0 1 1.114 0l7.129 2.852A.5.5 0 0 1 16 3.5v8.662a1 1 0 0 1-.629.928l-7.185 2.874a.5.5 0 0 1-.372 0L.63 13.09a1 1 0 0 1-.63-.928V3.5a.5.5 0 0 1 .314-.464z"/>
+                </svg>
+            </div>
+            <div class="tech-name">Entity Framework</div>
+            <div class="tech-desc">Full ORM + LINQ<br/>Change tracking</div>
+            <span class="tech-badge bg-warning text-dark">Heavy</span>
+            <div class="mt-3">
+                <button class="btn btn-outline-warning btn-benchmark" onclick="runSingle('Entity Framework')">
+                    &#9654; Test
+                </button>
+            </div>
+        </div>
+    </div>
+    @* Card 5: Stored Procedure *@
+    <div class="col">
+        <div class="tech-card">
+            <div class="tech-icon bg-danger bg-opacity-10 text-danger">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872zM8 10.93a2.929 2.929 0 1 1 0-5.86 2.929 2.929 0 0 1 0 5.858z"/>
+                </svg>
+            </div>
+            <div class="tech-name">Stored Procedure</div>
+            <div class="tech-desc">Pre-compiled SP<br/>Server-side logic</div>
+            <span class="tech-badge bg-danger text-white">Secure</span>
+            <div class="mt-3">
+                <button class="btn btn-outline-danger btn-benchmark" onclick="runSingle('Stored Procedure')">
+                    &#9654; Test
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ====================== CONFIGURATION PANEL ====================== *@
+<div class="config-panel">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label for="operationSelect">CRUD Operation</label>
+            <select id="operationSelect" class="form-select">
+                <option value="READ" selected>READ &mdash; Load All Records</option>
+                <option value="READ_BY_ID">READ &mdash; By ID (Single Record)</option>
+                <option value="INSERT">INSERT &mdash; Add New Record</option>
+                <option value="UPDATE">UPDATE &mdash; Modify Record</option>
+                <option value="DELETE">DELETE &mdash; Remove Record</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="recordCountSelect">Record Count (READ only)</label>
+            <select id="recordCountSelect" class="form-select">
+                <option value="100">100 Records</option>
+                <option value="500">500 Records</option>
+                <option value="1000">1,000 Records</option>
+                <option value="5000">5,000 Records</option>
+                <option value="10000">10,000 Records</option>
+                <option value="25000">25,000 Records</option>
+                <option value="0" selected>ALL Records (50,000+)</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="iterationCount">Iterations (Average)</label>
+            <select id="iterationCount" class="form-select">
+                <option value="1" selected>1 Run</option>
+                <option value="3">3 Runs (Average)</option>
+                <option value="5">5 Runs (Average)</option>
+            </select>
+        </div>
+        <div class="col-md-3 text-center">
+            <button class="btn btn-run-all" onclick="runAllBenchmarks()" id="btnRunAll">
+                &#9654; Run All 5 Benchmarks
+            </button>
+            <div class="benchmark-spinner mt-2" id="mainSpinner">
+                <div class="spinner-border spinner-border-sm text-primary" role="status">
+                    <span class="visually-hidden">Running...</span>
+                </div>
+                <span class="text-primary fw-bold ms-2">Benchmarking...</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ====================== INSIGHTS ROW ====================== *@
+<div class="row mb-3" id="insightsRow" style="display:none;">
+    <div class="col-md-3">
+        <div class="insight-card">
+            <div class="insight-value" id="insightFastest">-</div>
+            <div class="insight-label">Fastest Technique</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="insight-card">
+            <div class="insight-value" id="insightSlowest">-</div>
+            <div class="insight-label">Slowest Technique</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="insight-card">
+            <div class="insight-value" id="insightDiff">-</div>
+            <div class="insight-label">Speed Difference</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="insight-card">
+            <div class="insight-value" id="insightRecords">-</div>
+            <div class="insight-label">Records Processed</div>
+        </div>
+    </div>
+</div>
+
+@* ====================== BAR CHART ====================== *@
+<div class="card results-card mb-3" id="chartCard" style="display:none;">
+    <div class="card-header">Performance Comparison (Lower = Better)</div>
+    <div class="card-body" id="barChartArea">
+    </div>
+</div>
+
+@* ====================== RESULTS TABLE ====================== *@
+<div class="card results-card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Benchmark Results</span>
+        <button class="btn btn-sm btn-outline-light" onclick="clearResults()">Clear</button>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0" id="historyTable">
+            <thead class="table-dark">
+                <tr>
+                    <th style="width:70px">Rank</th>
+                    <th>Technique</th>
+                    <th>Operation</th>
+                    <th>Records</th>
+                    <th>Time (ms)</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="resultsBody">
+                <tr id="emptyRow">
+                    <td colspan="6" class="text-center text-muted py-4">
+                        Select an operation and click <strong>&quot;Run All 5 Benchmarks&quot;</strong> to start testing
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@* ====================== TECHNIQUE LEGEND ====================== *@
+<div class="card mb-4">
+    <div class="card-header bg-dark text-white">Technique Reference Guide</div>
+    <div class="card-body">
+        <table class="table table-sm table-bordered mb-0" style="font-size:12px;">
+            <thead class="table-secondary">
+                <tr>
+                    <th>#</th>
+                    <th>Technique</th>
+                    <th>How It Works</th>
+                    <th>Industry Usage</th>
+                    <th>Best For</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>1</td>
+                    <td><strong>ADO.NET Raw</strong></td>
+                    <td>SqlConnection &rarr; SqlCommand &rarr; SqlDataReader (forward-only stream)</td>
+                    <td>Banks, legacy enterprise</td>
+                    <td>Maximum speed, full control</td>
+                </tr>
+                <tr>
+                    <td>2</td>
+                    <td><strong>ADO.NET DataTable</strong></td>
+                    <td>SqlDataAdapter.Fill() &rarr; loads all rows into in-memory DataTable</td>
+                    <td>Reporting, data exports</td>
+                    <td>Batch operations, offline data</td>
+                </tr>
+                <tr>
+                    <td>3</td>
+                    <td><strong>Dapper</strong></td>
+                    <td>IDbConnection extension: Query&lt;T&gt;() auto-maps columns &rarr; properties</td>
+                    <td>Stack Overflow, microservices</td>
+                    <td>Speed + convenience balance</td>
+                </tr>
+                <tr>
+                    <td>4</td>
+                    <td><strong>Entity Framework 6</strong></td>
+                    <td>DbContext + DbSet + LINQ &rarr; SQL translation + change tracking</td>
+                    <td>Enterprise apps, SaaS</td>
+                    <td>Rapid development, complex models</td>
+                </tr>
+                <tr>
+                    <td>5</td>
+                    <td><strong>Stored Procedure</strong></td>
+                    <td>Pre-compiled SQL in server, called via CommandType.StoredProcedure</td>
+                    <td>Banks, healthcare, fintech</td>
+                    <td>Security, pre-compiled plans</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section scripts {
+<script>
+    // ============================================================
+    // GLOBAL STATE
+    // ============================================================
+    var allResults = []; // Stores all benchmark results for display
+
+    // Color map for each technique
+    var techColors = {
+        'ADO.NET Raw': '#28a745',
+        'ADO.NET DataTable': '#17a2b8',
+        'Dapper': '#0d6efd',
+        'Entity Framework': '#ffc107',
+        'Stored Procedure': '#dc3545'
+    };
+
+    // ============================================================
+    // RUN ALL 5 BENCHMARKS
+    // Makes a single AJAX call that tests all techniques server-side
+    // ============================================================
+    function runAllBenchmarks() {
+        var operation = $('#operationSelect').val();
+        var recordCount = parseInt($('#recordCountSelect').val());
+        var iterations = parseInt($('#iterationCount').val());
+
+        // Show loading spinner, disable button
+        $('#mainSpinner').addClass('active');
+        $('#btnRunAll').prop('disabled', true).text('Running...');
+        $('.btn-benchmark').prop('disabled', true);
+
+        // If multiple iterations requested, run sequentially and average
+        if (iterations > 1) {
+            runMultipleIterations(operation, recordCount, iterations);
+            return;
+        }
+
+        // Single run
+        $.ajax({
+            url: '@Url.Action("RunAllBenchmarks", "Home")',
+            type: 'POST',
+            data: { operation: operation, recordCount: recordCount },
+            success: function (results) {
+                allResults = results;
+                displayResults(results);
+                renderBarChart(results);
+                updateInsights(results);
+                resetButtons();
+            },
+            error: function (xhr) {
+                alert('Error: ' + xhr.responseText);
+                resetButtons();
+            }
+        });
+    }
+
+    // ============================================================
+    // RUN MULTIPLE ITERATIONS (for averaging)
+    // Runs the benchmark N times and calculates average time
+    // ============================================================
+    function runMultipleIterations(operation, recordCount, totalIterations) {
+        var iterationResults = [];
+        var currentIteration = 0;
+
+        function runNext() {
+            currentIteration++;
+            $('#btnRunAll').text('Run ' + currentIteration + '/' + totalIterations + '...');
+
+            $.ajax({
+                url: '@Url.Action("RunAllBenchmarks", "Home")',
+                type: 'POST',
+                data: { operation: operation, recordCount: recordCount },
+                success: function (results) {
+                    iterationResults.push(results);
+
+                    if (currentIteration < totalIterations) {
+                        runNext(); // Run next iteration
+                    } else {
+                        // Calculate averages
+                        var avgResults = calculateAverages(iterationResults);
+                        allResults = avgResults;
+                        displayResults(avgResults);
+                        renderBarChart(avgResults);
+                        updateInsights(avgResults);
+                        resetButtons();
+                    }
+                },
+                error: function (xhr) {
+                    alert('Error on iteration ' + currentIteration + ': ' + xhr.responseText);
+                    resetButtons();
+                }
+            });
+        }
+
+        runNext();
+    }
+
+    // ============================================================
+    // CALCULATE AVERAGES across multiple iterations
+    // ============================================================
+    function calculateAverages(allIterations) {
+        var techMap = {};
+
+        // Sum up times for each technique
+        allIterations.forEach(function (results) {
+            results.forEach(function (r) {
+                if (!techMap[r.Technique]) {
+                    techMap[r.Technique] = { total: 0, count: 0, sample: r };
+                }
+                techMap[r.Technique].total += r.TimeTakenMs;
+                techMap[r.Technique].count++;
+            });
+        });
+
+        // Calculate averages and return sorted results
+        var avgResults = [];
+        for (var tech in techMap) {
+            var item = techMap[tech];
+            avgResults.push({
+                Technique: tech,
+                Operation: item.sample.Operation + ' (avg of ' + item.count + ')',
+                RecordCount: item.sample.RecordCount,
+                TimeTakenMs: Math.round(item.total / item.count),
+                Status: 'Success'
+            });
+        }
+
+        return avgResults.sort(function (a, b) { return a.TimeTakenMs - b.TimeTakenMs; });
+    }
+
+    // ============================================================
+    // RUN SINGLE BENCHMARK for one technique
+    // ============================================================
+    function runSingle(technique) {
+        var operation = $('#operationSelect').val();
+        var recordCount = parseInt($('#recordCountSelect').val());
+
+        $.ajax({
+            url: '@Url.Action("RunBenchmark", "Home")',
+            type: 'POST',
+            data: { technique: technique, operation: operation, recordCount: recordCount },
+            success: function (result) {
+                // Add to results and re-render
+                allResults.push(result);
+                allResults.sort(function (a, b) { return a.TimeTakenMs - b.TimeTakenMs; });
+                displayResults(allResults);
+                renderBarChart(allResults);
+                updateInsights(allResults);
+            },
+            error: function (xhr) {
+                alert('Error: ' + xhr.responseText);
+            }
+        });
+    }
+
+    // ============================================================
+    // DISPLAY RESULTS in the table with rankings
+    // ============================================================
+    function displayResults(results) {
+        var tbody = '';
+        $('#emptyRow').remove();
+
+        results.forEach(function (r, i) {
+            var rank = i + 1;
+            var rankClass = rank <= 3 ? 'rank-' + rank : 'rank-other';
+            var statusClass = r.Status === 'Success' ? 'success' : 'danger';
+            var color = techColors[r.Technique] || '#6c757d';
+
+            tbody += '<tr style="border-left: 4px solid ' + color + '">';
+            tbody += '<td><span class="rank-badge ' + rankClass + '">#' + rank + '</span></td>';
+            tbody += '<td><strong>' + r.Technique + '</strong></td>';
+            tbody += '<td>' + r.Operation + '</td>';
+            tbody += '<td>' + r.RecordCount.toLocaleString() + '</td>';
+            tbody += '<td class="time-cell">' + r.TimeTakenMs + ' ms</td>';
+            tbody += '<td><span class="badge bg-' + statusClass + '">' + r.Status + '</span></td>';
+            tbody += '</tr>';
+        });
+
+        $('#resultsBody').html(tbody);
+    }
+
+    // ============================================================
+    // RENDER BAR CHART for visual comparison
+    // ============================================================
+    function renderBarChart(results) {
+        if (results.length === 0) return;
+
+        $('#chartCard').show();
+        var maxTime = Math.max.apply(null, results.map(function (r) { return r.TimeTakenMs; }));
+        if (maxTime === 0) maxTime = 1; // Avoid division by zero
+
+        var html = '';
+        results.forEach(function (r, i) {
+            var barWidth = Math.max((r.TimeTakenMs / maxTime * 100), 2); // Min 2% width for visibility
+            var color = techColors[r.Technique] || '#6c757d';
+            var rank = i + 1;
+
+            html += '<div class="chart-bar-container">';
+            html += '<span class="chart-bar-label">#' + rank + ' ' + r.Technique + '</span>';
+            html += '<span class="chart-bar-wrapper">';
+            html += '<div class="chart-bar" style="width: ' + barWidth + '%; background-color: ' + color + ';">';
+            html += r.TimeTakenMs + ' ms';
+            html += '</div></span>';
+            html += '<span class="chart-bar-time">' + r.TimeTakenMs + ' ms</span>';
+            html += '</div>';
+        });
+
+        $('#barChartArea').html(html);
+    }
+
+    // ============================================================
+    // UPDATE INSIGHT CARDS with key metrics
+    // ============================================================
+    function updateInsights(results) {
+        if (results.length === 0) return;
+
+        $('#insightsRow').show();
+
+        var fastest = results[0];
+        var slowest = results[results.length - 1];
+        var diff = slowest.TimeTakenMs > 0 && fastest.TimeTakenMs > 0
+            ? (slowest.TimeTakenMs / Math.max(fastest.TimeTakenMs, 1)).toFixed(1) + 'x'
+            : 'N/A';
+
+        $('#insightFastest').text(fastest.Technique);
+        $('#insightSlowest').text(slowest.Technique);
+        $('#insightDiff').text(diff);
+        $('#insightRecords').text(fastest.RecordCount.toLocaleString());
+    }
+
+    // ============================================================
+    // HELPER: Reset button states after benchmark completes
+    // ============================================================
+    function resetButtons() {
+        $('#mainSpinner').removeClass('active');
+        $('#btnRunAll').prop('disabled', false).html('&#9654; Run All 5 Benchmarks');
+        $('.btn-benchmark').prop('disabled', false);
+    }
+
+    // ============================================================
+    // CLEAR all results
+    // ============================================================
+    function clearResults() {
+        allResults = [];
+        $('#resultsBody').html('<tr id="emptyRow"><td colspan="6" class="text-center text-muted py-4">Select an operation and click <strong>&quot;Run All 5 Benchmarks&quot;</strong> to start testing</td></tr>');
+        $('#barChartArea').html('');
+        $('#chartCard').hide();
+        $('#insightsRow').hide();
+    }
+
+    // ============================================================
+    // Auto-disable record count dropdown for non-READ operations
+    // ============================================================
+    $('#operationSelect').change(function () {
+        var isRead = $(this).val() === 'READ';
+        $('#recordCountSelect').prop('disabled', !isRead);
+        if (!isRead) $('#recordCountSelect').val('0');
+    });
+</script>
+}
